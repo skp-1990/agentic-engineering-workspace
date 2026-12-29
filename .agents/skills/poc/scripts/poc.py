@@ -18,10 +18,12 @@ TERMINAL = {"passed", "failed", "blocked", "skipped", "inconclusive"}
 TEMPLATES = Path(__file__).resolve().parents[1] / "assets"
 
 
-def init_run(directory, objective):
+def init_run(directory, objective, goal="compare"):
     """Refuse reuse, including nonempty directories and symlinks."""
     if not objective.strip():
         raise ValueError("objective must not be empty")
+    if goal not in {"compare", "mechanism"}:
+        raise ValueError("invalid decision goal")
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     for name in ("evidence", "artifacts", "private"):
         (directory / name).mkdir(mode=0o700)
@@ -29,11 +31,14 @@ def init_run(directory, objective):
         shutil.copyfile(template, directory / template.name)
     (directory / ".gitignore").write_text("private/\n__pycache__/\n", encoding="utf-8")
     state = {
-        "schema_version": 1, "run_id": directory.name, "objective": objective,
+        "schema_version": 2, "run_id": directory.name, "objective": objective,
         "created_at": datetime.now(timezone.utc).isoformat(), "phase": "discovery",
         "verdict": "inconclusive", "recommended_approach": None,
         "repositories": [], "requirements": [], "approaches": [],
         "environments": [], "experiments": [], "resources": [],
+        "decision_goal": goal, "design_dimensions": [],
+        "comparison": {"criteria_requirement_ids": [], "coverage_rationale": "",
+                       "rationale": "", "evidence": []},
         "next_action": "Research concepts, repositories, and competing approaches.",
     }
     (directory / "run.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
@@ -124,8 +129,12 @@ def validate(directory, state, gate=None):
 
     if not isinstance(state, dict):
         return ["run.json must be an object"]
-    need(type(state.get("schema_version")) is int and state["schema_version"] == 1,
+    version = state.get("schema_version")
+    need(type(version) is int and version in {1, 2},
          "unsupported schema_version")
+    goal = state.get("decision_goal", "legacy" if version == 1 else None)
+    need(choice(goal, {"compare", "mechanism"}) or (version == 1 and goal == "legacy"),
+         "invalid decision_goal")
     fields(state, ("run_id", "objective", "next_action"), "run")
     need(choice(state.get("phase"), PHASES), "invalid phase")
     need(choice(state.get("verdict"), VERDICTS), "invalid verdict")
@@ -195,7 +204,11 @@ def validate(directory, state, gate=None):
         if gate == "complete":
             need(choice(status, TERMINAL), f"{key}: experiment is unfinished")
             if row.get("required") is True:
-                need(not choice(status, {"blocked", "skipped"}), f"{key}: required experiment was not executed")
+                approach = approaches.get(row.get("approach_id"), {}) if isinstance(row.get("approach_id"), str) else {}
+                eliminated_skip = (goal == "compare" and status == "skipped"
+                                   and approach.get("disposition") == "ruled_out")
+                need(not choice(status, {"blocked", "skipped"}) or eliminated_skip,
+                     f"{key}: required experiment was not executed")
 
     for key, row in resources.items():
         fields(row, ("locator", "rollback"), key)
@@ -220,6 +233,85 @@ def validate(directory, state, gate=None):
             evidence(row, key, required=True)
         if gate == "complete":
             need(choice(cleanup, {"deleted", "restored", "retained"}), f"{key}: cleanup is unresolved")
+
+    if goal == "compare":
+        dimensions = rows("design_dimensions")
+        options = {}
+        for key, row in dimensions.items():
+            fields(row, ("question",), key)
+            values = row.get("options")
+            options[key] = set()
+            if not isinstance(values, list):
+                errors.append(f"{key}: options must be a list")
+                continue
+            need(bool(values), f"{key}: at least one option is needed")
+            for option in values:
+                if not isinstance(option, dict):
+                    errors.append(f"{key}: option must be an object")
+                    continue
+                fields(option, ("id", "summary"), key)
+                option_id = option.get("id")
+                if nonempty(option_id):
+                    need(option_id not in options[key], f"{key}: duplicate option id")
+                    options[key].add(option_id)
+        comparison = state.get("comparison")
+        if not isinstance(comparison, dict):
+            errors.append("comparison: must be an object")
+            comparison = {}
+        criteria = links(comparison, "criteria_requirement_ids", requirements, "comparison", required=bool(gate))
+        hard_criteria = [key for key in criteria if requirements[key].get("required") is True]
+        evidence(comparison, "comparison", required=gate == "complete")
+        if gate:
+            need(bool(dimensions), "comparison: map the relevant design dimensions")
+            fields(comparison, ("coverage_rationale",), "comparison")
+            for key, requirement in requirements.items():
+                if requirement.get("required") is True:
+                    need(key in criteria, f"comparison: required criterion {key} is missing")
+        for key, row in approaches.items():
+            disposition = row.get("disposition")
+            need(choice(disposition, {"candidate", "validated", "ruled_out", "blocked", "deferred"}),
+                 f"{key}: invalid disposition")
+            fields(row, ("rationale",), key)
+            if choice(disposition, {"blocked", "deferred"}):
+                fields(row, ("next_action",), key)
+            evidence(row, key, required=choice(disposition, {"ruled_out", "validated"}))
+            choices = row.get("choices")
+            if not isinstance(choices, dict):
+                errors.append(f"{key}: choices must map dimensions to options")
+                choices = {}
+            need(not (choices.keys() - dimensions.keys()), f"{key}: unknown design dimension")
+            for dimension, known in options.items():
+                need(choice(choices.get(dimension), known), f"{key}: missing/unknown option for {dimension}")
+            tests = [test for test in experiments.values()
+                     if test.get("approach_id") == key and test.get("required") is True]
+            if gate and choice(disposition, {"candidate", "validated"}):
+                need(bool(tests), f"{key}: candidate needs required comparison experiments")
+                for criterion in hard_criteria:
+                    need(any(isinstance(test.get("requirement_ids"), list)
+                             and criterion in test["requirement_ids"] for test in tests),
+                         f"{key}: missing experiment for criterion {criterion}")
+            if gate == "complete":
+                need(choice(disposition, {"validated", "ruled_out"}),
+                     f"{key}: unresolved alternative prevents a completed comparison")
+                if disposition == "validated":
+                    need(bool(tests) and all(test.get("status") == "passed" for test in tests),
+                         f"{key}: validated candidate needs passing required experiments")
+        if gate:
+            for dimension, known in options.items():
+                for option in sorted(known):
+                    need(any(isinstance(row.get("choices"), dict)
+                             and row["choices"].get(dimension) == option for row in approaches.values()),
+                         f"{dimension}/{option}: option has no candidate or evidence-backed exclusion")
+        if gate == "complete":
+            fields(comparison, ("rationale",), "comparison")
+            if choice(state.get("verdict"), {"supported", "supported_with_constraints"}):
+                selected = state.get("recommended_approach")
+                need(isinstance(selected, str) and selected in approaches
+                     and approaches[selected].get("disposition") == "validated",
+                     "comparison: recommendation must be a validated candidate")
+            if state.get("verdict") == "not_supported":
+                need(all(row.get("disposition") == "ruled_out" for row in approaches.values()),
+                     "comparison: not_supported requires all candidates to be ruled out")
 
     if gate:
         need(bool(requirements), "at least one requirement is needed")
@@ -314,6 +406,8 @@ def main(argv=None):
     init = commands.add_parser("init", help="create a new run; never overwrite an existing path")
     init.add_argument("directory", type=Path)
     init.add_argument("--objective", required=True)
+    init.add_argument("--goal", choices=("compare", "mechanism"), default="compare",
+                      help="compare approaches by default; mechanism only for an explicitly narrow proof")
     check = commands.add_parser("check", help="validate record consistency; does not authorize actions")
     check.add_argument("directory", type=Path)
     gate = check.add_mutually_exclusive_group()
@@ -329,13 +423,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "init":
-            state = init_run(args.directory, args.objective)
+            state = init_run(args.directory, args.objective, args.goal)
             print(json.dumps({"run_id": state["run_id"], "phase": state["phase"]}))
         elif args.command == "check":
             state = json.loads((args.directory / "run.json").read_text(encoding="utf-8"))
             gate_name = "ready" if args.ready else "complete" if args.complete else None
             errors = validate(args.directory, state, gate_name)
-            print(json.dumps({"valid": not errors, "errors": errors}, indent=2))
+            print(json.dumps({"valid": not errors, "errors": errors,
+                              "decision_goal": state.get("decision_goal", "legacy") if isinstance(state, dict) else None}, indent=2))
             return 1 if errors else 0
         else:
             if not args.context.strip() or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", args.namespace):

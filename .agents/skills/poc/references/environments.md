@@ -1,10 +1,10 @@
 # Environment request and preflight
 
-Derive environments from the experiment graph after research. Do not always demand two clusters, and do not collapse independent-cluster behavior into namespaces without explaining the loss of fidelity. A language/library/API PoC may be entirely local.
+Derive the minimum environments from the experiment graph after research, without presuming a particular runtime, platform or topology. A language/library/API PoC may be entirely local. Explain any loss of fidelity when substituting a local process or simulation for a required environment boundary. Use only the applicable environment guidance below.
 
 Request missing information together, adapting this form:
 
-> The planned experiments need **[count and roles]** because **[cross-boundary behavior]**. I will create/change **[resources and scope]**, test **[behavior and bounded failures]**, and **[clean up/retain]** afterward. Please provide **[local kubeconfig paths and explicit contexts, or service/VM connection references]**, the allowed namespaces/projects, relevant installed versions/capabilities, and any restrictions on shared resources, cost, disruption, or retention.
+> The planned experiments need **[count and roles]** because **[cross-boundary behavior]**. I will create/change **[resources and scope]**, test **[behavior and bounded failures]**, and **[clean up/retain]** afterward. Please provide **[connection references appropriate to those environments, if needed]**, the permitted locations/accounts/resources, relevant installed versions/capabilities, and any restrictions on shared resources, cost, disruption, or retention.
 
 Reuse supplied details and authorization. Do not ask for secret values in chat. Store connection references in `private/environments.local.json`, never kubeconfig contents. Keep the shareable state limited to environment aliases, roles, versions, and a sanitized identity marker. Use the host's secret facility or files outside the repository for actual credentials. Do not inspect unrelated credential directories to discover access.
 

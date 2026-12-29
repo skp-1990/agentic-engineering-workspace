@@ -34,6 +34,8 @@ Distinguish upstream support from what the product exposes or ships. A plugin ex
 
 ## Alternatives and unknowns
 
+For an implementation choice, follow [comparison.md](comparison.md): enumerate independent design dimensions, credible combinations and production-relevant criteria before selecting the live path. A short list of convenient implementations does not establish that placement, bootstrap, transport or lifecycle alternatives were assessed.
+
 Compare the smallest existing supported path, reuse of another upstream mechanism, and custom extension where they are plausible. Evaluate correctness, capability gaps, security/privilege requirements, portability, bootstrap dependencies, steady-state behavior, recovery, operational burden, performance, maintenance, and upstream acceptance risk. Mark estimates as estimates; do not fabricate timings or line counts.
 
 For each approach, state what must be true, the hardest implementation step, what evidence would reject it, and the cheapest discriminating test. An approach may work technically but lose on deployment complexity or maintainability. Keep rejected approaches and their reasons in the report.

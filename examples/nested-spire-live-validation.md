@@ -2,6 +2,8 @@
 
 This case study records a real run of the portable PoC workflow on 19 November 2026 (Asia/Kolkata). It is an example of the investigation process, not a feature installer or production qualification. The full local run is retained in `.work/pocs/nested-spire-main/` in the development checkout; that directory is ignored by Git. No credentials or cluster addresses belong in this shareable case study.
 
+**Coverage correction:** this run validated a manual sidecar/join-token mechanism. It did not establish the best production integration. The child-server workload policy exercised only a same-UID Unix selector; Kubernetes and combined workload-attestor policies were not compared. Remote PSAT and x509pop were researched but not exercised; separate upstream-facing Deployment and DaemonSet placements were not experimentally compared. Passing the historical completion check covered the chosen mechanism's declared tests, not these omitted alternatives. The updated [comparison example](nested-identity-poc.md) records the missing design dimensions and necessary follow-up.
+
 ## Question and source discovery
 
 Can independent parent and child ZTWIM installations issue usable identities in one SPIFFE trust domain, and what would native product support require?
