@@ -26,7 +26,9 @@ Classify the result as one of:
 
 ## Phase 4: define validation
 
-Propose the smallest proof that validates the objective: existing automated tests first, then local/integration validation, then a disposable live-cluster plan only when requested. State setup, expected observations, cleanup, and rollback boundaries for any live-cluster work.
+When the objective is to choose an implementation, use the shared [comparison process](../../poc/references/comparison.md) to map independent choices, credible candidates, common criteria and evidence-backed exclusions. Source-only assessments produce provisional recommendations where runtime evidence could change the choice.
+
+Propose the smallest set of experiments that answers the actual objective, including decisive alternatives: existing automated tests first, then local/integration validation, then a disposable live-cluster plan only when requested. State setup, expected observations, cleanup, and rollback boundaries for any live-cluster work.
 
 ## Phase 5: report
 

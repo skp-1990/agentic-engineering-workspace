@@ -24,7 +24,7 @@ class RunTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.run = self.root / "run"
-        self.state = poc.init_run(self.run, "Test a local feature")
+        self.state = poc.init_run(self.run, "Test a local feature", goal="mechanism")
         (self.run / "evidence/result.txt").write_text("Consumer observed expected result.\n")
 
     def planned(self):
@@ -52,6 +52,138 @@ class RunTests(unittest.TestCase):
         (self.run / "report.md").write_text("Observed consumer result; see evidence/result.txt.\n")
         (self.run / "runbook.md").write_text("Run the isolated local verification and stop it.\n")
         return state
+
+    def comparison(self):
+        state = self.complete()
+        state["decision_goal"] = "compare"
+        state["design_dimensions"] = [
+            {"id": "D1", "question": "Where does the helper run?", "options": [
+                {"id": "local", "summary": "Alongside the consumer"},
+                {"id": "remote", "summary": "Separately scheduled"}]},
+            {"id": "D2", "question": "How is state stored?", "options": [
+                {"id": "disk", "summary": "Persistent disk"},
+                {"id": "memory", "summary": "Memory only"}]},
+        ]
+        state["comparison"] = {
+            "criteria_requirement_ids": ["R1"],
+            "coverage_rationale": "Fixture permits local disk; remote and memory violate independent constraints. See evidence.",
+            "rationale": "Only A1 meets the fixture's required behavior; no production reliability claim.",
+            "evidence": ["evidence/result.txt"],
+        }
+        state["approaches"][0].update(disposition="validated", choices={"D1": "local", "D2": "disk"},
+                                       rationale="Consumer behavior validated", evidence=["evidence/result.txt"])
+        state["approaches"].append({"id": "A2", "summary": "Remote helper with memory state",
+                                    "disposition": "ruled_out", "choices": {"D1": "remote", "D2": "memory"},
+                                    "rationale": "Fixture source establishes incompatible transport and persistence",
+                                    "evidence": ["evidence/result.txt"]})
+        return state
+
+    def test_new_runs_default_to_comparison(self):
+        state = poc.init_run(self.root / "comparison", "Choose an implementation")
+        self.assertEqual(state["schema_version"], 2)
+        self.assertEqual(state["decision_goal"], "compare")
+        self.assertEqual(poc.validate(self.root / "comparison", state), [])
+        state = self.complete()
+        state["decision_goal"] = "compare"
+        self.assertTrue(poc.validate(self.run, state, "complete"))
+
+    def test_legacy_record_stays_readable_without_claiming_comparison(self):
+        state = self.complete()
+        state["schema_version"] = 1
+        for field in ("decision_goal", "design_dimensions", "comparison"):
+            state.pop(field)
+        self.assertEqual(poc.validate(self.run, state, "complete"), [])
+        (self.run / "run.json").write_text(json.dumps(state))
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(poc.main(["check", str(self.run), "--complete"]), 0)
+        self.assertEqual(json.loads(output.getvalue())["decision_goal"], "legacy")
+
+    def test_comparison_accepts_validated_and_source_ruled_out_candidates(self):
+        state = self.comparison()
+        self.assertEqual(poc.validate(self.run, state, "ready"), [])
+        self.assertEqual(poc.validate(self.run, state, "complete"), [])
+
+    def test_unrepresented_option_blocks_comparison(self):
+        state = self.comparison()
+        state["design_dimensions"][0]["options"].append({"id": "per_node", "summary": "One helper per node"})
+        for gate in ("ready", "complete"):
+            self.assertTrue(any("option has no candidate" in e for e in poc.validate(self.run, state, gate)))
+
+    def test_deferred_blocked_or_unfinished_alternative_blocks_comparison(self):
+        for disposition in ("candidate", "blocked", "deferred"):
+            state = self.comparison()
+            state["approaches"][1].update(disposition=disposition, next_action="Run cross-node recovery experiment")
+            self.assertTrue(any("unresolved alternative" in e for e in poc.validate(self.run, state, "complete")))
+
+    def test_exclusions_require_contained_evidence(self):
+        for paths in ([], ["private/secret.txt"], ["../outside.txt"]):
+            state = self.comparison()
+            state["approaches"][1]["evidence"] = paths
+            self.assertTrue(poc.validate(self.run, state, "complete"))
+
+    def test_validated_alternative_requires_its_own_passing_tests(self):
+        state = self.comparison()
+        state["approaches"][1]["disposition"] = "validated"
+        self.assertTrue(poc.validate(self.run, state, "complete"))
+        experiment = copy.deepcopy(state["experiments"][0])
+        experiment.update(id="E2", approach_id="A2")
+        state["experiments"].append(experiment)
+        self.assertEqual(poc.validate(self.run, state, "complete"), [])
+        experiment["status"] = "failed"
+        experiment["attempts"][0]["status"] = "failed"
+        self.assertTrue(poc.validate(self.run, state, "complete"))
+        state["approaches"][1]["disposition"] = "ruled_out"
+        self.assertEqual(poc.validate(self.run, state, "complete"), [])
+
+    def test_each_viable_candidate_covers_hard_criteria(self):
+        state = self.comparison()
+        state["approaches"][1]["disposition"] = "candidate"
+        experiment = copy.deepcopy(state["experiments"][0])
+        experiment.update(id="E2", approach_id="A2")
+        state["experiments"].append(experiment)
+        state["requirements"].append({"id": "R2", "question": "Recovery?", "acceptance": "Recovers", "required": True})
+        state["experiments"][0]["requirement_ids"].append("R2")
+        state["comparison"]["criteria_requirement_ids"].append("R2")
+        self.assertTrue(any("A2: missing experiment for criterion R2" in e for e in poc.validate(self.run, state, "ready")))
+        state["comparison"]["criteria_requirement_ids"].remove("R2")
+        self.assertTrue(any("required criterion R2 is missing" in e for e in poc.validate(self.run, state, "ready")))
+
+    def test_eliminated_candidate_can_skip_remaining_tests_without_downgrading(self):
+        state = self.comparison()
+        experiment = copy.deepcopy(state["experiments"][0])
+        experiment.update(id="E2", approach_id="A2", status="skipped")
+        experiment["attempts"] = [{"status": "skipped", "started_at": "2026-01-01T00:00:00Z",
+                                   "finished_at": "2026-01-01T00:00:01Z", "observation": "Not executed",
+                                   "reason": "Source-backed incompatibility rules out this candidate before runtime testing"}]
+        state["experiments"].append(experiment)
+        self.assertEqual(poc.validate(self.run, state, "complete"), [])
+        state["approaches"][1]["evidence"] = []
+        self.assertTrue(poc.validate(self.run, state, "complete"))
+
+    def test_comparison_needs_coverage_reason_and_decision_evidence(self):
+        for field, empty in (("coverage_rationale", ""), ("rationale", ""), ("evidence", [])):
+            state = self.comparison()
+            state["comparison"][field] = empty
+            self.assertTrue(poc.validate(self.run, state, "complete"))
+
+    def test_comparison_rejects_malformed_dimensions_and_decisions(self):
+        for field, value in (("decision_goal", {}), ("decision_goal", "legacy"), ("design_dimensions", {}), ("comparison", [])):
+            state = self.comparison()
+            state[field] = value
+            self.assertTrue(poc.validate(self.run, state, "complete"))
+        for value in (None, {}, [None], [{"id": [], "summary": "bad"}]):
+            state = self.comparison()
+            state["design_dimensions"][0]["options"] = value
+            self.assertTrue(poc.validate(self.run, state, "complete"))
+        for value in ([], {"D1": []}, {"D1": "missing", "D2": "disk"}):
+            state = self.comparison()
+            state["approaches"][0]["choices"] = value
+            self.assertTrue(poc.validate(self.run, state, "complete"))
+
+    def test_not_supported_comparison_cannot_contain_validated_candidate(self):
+        state = self.comparison()
+        state["verdict"] = "not_supported"
+        self.assertTrue(poc.validate(self.run, state, "complete"))
 
     def test_initialization_and_private_directory(self):
         self.assertEqual(poc.validate(self.run, self.state), [])

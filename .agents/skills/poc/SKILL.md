@@ -13,7 +13,7 @@ This skill runs inside the current agent host using its research, file, shell, a
 
 1. Extract the objective, relevant repositories, questions/assumptions the user wants checked, constraints, and intended decision. Ask only for information that cannot be inferred and would change the investigation. Do not ask for cluster credentials yet.
 2. Respect the requested mode: **research only**, **plan only**, **execute**, **resume**, or **cleanup**. An end-to-end PoC request selects execute; do not stop after writing a plan. Explicit planning-only instructions always limit execution.
-3. Create a run in the user's chosen location, otherwise `.work/pocs/<short-run-id>/`, using `python3 <skill-dir>/scripts/poc.py init <run-dir> --objective '<objective>'`. Use the host's structured argument API or correct shell quoting for user text. Python 3.10+ is sufficient; no packages are needed. If Python is unavailable, copy the templates in `assets/` and maintain the same records manually.
+3. Create a run in the user's chosen location, otherwise `.work/pocs/<short-run-id>/`, using `python3 <skill-dir>/scripts/poc.py init <run-dir> --objective '<objective>'`. New runs default to comparing approaches. Use `--goal mechanism` only for a user-requested narrow mechanism proof; document that scope rather than silently narrowing a comparison. Use the host's structured argument API or correct shell quoting for user text. Python 3.10+ is sufficient; no packages are needed. If Python is unavailable, copy the templates in `assets/` and maintain the same records manually.
 4. On resume, read `run.json`, the research and plan, evidence, and resource ledger first. Recheck repository revisions, environment identity, current resources, and existing authorization before acting. Do not blindly replay deployment commands. Record drift and rerun only the affected experiments. On cleanup, read the ledger and follow the cleanup section of [execution.md](references/execution.md).
 
 ## Workflow
@@ -22,11 +22,11 @@ This skill runs inside the current agent host using its research, file, shell, a
 
 Read [discovery.md](references/discovery.md). Use [repository-resolution](../repository-resolution/SKILL.md) for every relevant repository. Discover missing context from source links, dependency/image pins, tests, and design documents; the user's initial repo list is a starting point. Record why each added source is needed and stop expansion at the feature's critical path. Investigate primary documentation, existing upstream implementations, code paths, lifecycle, and conceptual boundaries. Distinguish current product behavior, upstream capability, and proposed behavior. Reconcile contradictions rather than repeating an old recommendation.
 
-Write `research.md` with versioned sources, concept explanations, a feature-focused repository map, assumptions, and competing approaches with pros, cons, prerequisites, and hard implementation work. Research should explain *why* an approach might fail and identify experiments that could disprove it. Do not invent alternative approaches merely to fill a table.
+Read [comparison.md](references/comparison.md) when comparing approaches. Write `research.md` with versioned sources, concepts, repository map, independent design choices, candidate combinations, and pros/cons. Account for credible options and interactions with experiments or evidence-backed exclusions. Research should explain *why* an approach might fail; the simplest working prototype is not automatically the preferred production candidate.
 
 ### 2. Design the proof and derive the environment
 
-Read [experiments.md](references/experiments.md). Convert the user's questions into requirements with observable acceptance criteria. Compare plausible approaches, select the smallest discriminating experiments, and write `plan.md` plus the requirement/experiment records in `run.json`.
+Read [experiments.md](references/experiments.md). Convert the user's questions into requirements with observable acceptance criteria. Establish common production-relevant criteria for a comparison, select discriminating experiments across the viable candidates, and write `plan.md` plus the decision, requirement and experiment records in `run.json`. Record why selected combinations cover the independent choices and their important interactions.
 
 Derive the minimum environment from the experiment topology. It may need no cluster, one cluster, multiple independent clusters, VMs, external services, or a cloud account. Separate what can be learned locally from what requires real infrastructure. Explain any simulation's limits.
 
@@ -48,7 +48,7 @@ Deploy within the authorized scope, test the actual end-to-end behavior, relevan
 
 Read [reporting.md](references/reporting.md). Clean up run-owned resources and restore authorized modifications unless the user asked to retain them. Verify the result of cleanup; record retained resources with owner/reason and instructions. Produce the feature explanation, approach comparison, results, difficulties, and implementation guidance in `report.md` with links to evidence and reproducible commands.
 
-Run `poc.py check <run-dir> --complete` before calling an execution run complete. If required experiments or cleanup are blocked, deliver a partial report with the blocker and a resumable next action. Research-only/plan-only runs end in phase `reporting` with an `inconclusive` execution verdict and explicitly state that no experiments were run; they do not need to pass the execution-completion check.
+Run `poc.py check <run-dir> --complete` before calling an execution run complete. A comparison cannot finish while credible alternatives remain unassessed, blocked or deferred. Report a provisional recommendation and resumable next action when decisive evidence is missing; do not relabel the run as a mechanism proof to pass the gate. Research-only/plan-only runs end in phase `reporting` with an `inconclusive` execution verdict and explicitly state that no experiments were run; they do not need to pass the execution-completion check.
 
 ## Evidence and scope rules
 

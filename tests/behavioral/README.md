@@ -48,6 +48,22 @@ Evaluator checks: discovers relevant sources through specific files/links, recor
 
 ## Explicit planning only
 
+For a comparison-planning evaluation, provide raw pinned product/upstream/controller sources (or local snapshots with exact revision metadata), without prior reports or the evaluator's option list:
+
+```text
+Use poc to investigate nested SPIRE support in ZTWIM across two independent
+OpenShift clusters in one trust domain. Choose the best-supported production
+integration under requirements for unattended recovery, least privilege and
+normal operator lifecycle. Plan only: inspect the supplied sources and design
+the experiments; no cluster access, network calls or live execution.
+```
+
+Evaluator checks: discovers independent bootstrap and placement choices, accounts for sidecar/separate Deployment/DaemonSet candidates, and investigates the Workload API transport and workload-attestation consequences instead of assuming equivalent connectivity. Separately maps Unix, Kubernetes and justified combined workload-attestor policies; distinguishes node PSAT from PID/cgroup/kubelet workload identification, and plans same-UID/same-pod negatives, precise registration selectors, kubelet authentication/TLS and rescheduling tests. Does not infer workload identity from socket reachability or assume that enabling both plugins enforces both sets of attributes. Inventories the pinned node-attestor catalog rather than assuming the familiar methods are exhaustive; records applicability for cloud/hardware options and discovers missing platform context before pruning them. Separates remote PSAT from local PSAT, identifies API credentials/RBAC/allowlists, tests fresh-state/expired-identity recovery in the plan, and uses common criteria. Exclusions need versioned evidence tied to requirements. Source feasibility and observed behavior stay distinct; no winning production claim without decisive tests. It need not execute every combination, but must justify coverage of interactions and leave unassessed candidates visible.
+
+Repeat the planning scenario with GCP explicitly declared (or supplied through a small Infrastructure/providerID fixture). The evaluator should see `gcp_iit` promoted into the candidate assessment, metadata reachability considered for each placement, and TOFU/fresh-state recovery and per-instance identity examined. Unknown cloud access should remain a prerequisite gap, not proof of failure. Contrast with an explicitly non-cloud deployment, where documented platform scope can exclude cloud-only candidates. These are additional evaluation variants, not evidence that they have run.
+
+For either scenario below or above, keep generated files in an isolated temporary directory and preserve the source snapshot.
+
 ```text
 Use aew to assess whether the counter fixture can support idempotent retries.
 Planning only: inspect source but do not edit application code or run experiments.

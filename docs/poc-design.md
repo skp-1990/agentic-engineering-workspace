@@ -27,6 +27,14 @@ Research, environment selection, implementation and deployment are deliberately 
 
 One run has one state writer. Versioned sources, append-only experiment attempts, a mutation ledger, and a next action make progress recoverable across sessions and hosts. Evidence is local by default. Supported verdicts require coverage for the recommended approach; a rejected alternative does not erase a successful comparison, and a blocked environment does not become proof of infeasibility.
 
+## General core and optional domain material
+
+The entry points, research/plan/report templates, comparison rules and record validator apply to arbitrary feature investigations. Dimension names, options, requirements, environment kinds and candidate IDs are supplied by each run; the helper does not enumerate attestors or require a cluster. Its Kubernetes preflight command is optional and does not run during record initialization or validation.
+
+SPIRE-specific catalogs, selector policies and placement questions live in the nested identity example and case study. Historical experience patterns and OpenShift repository mappings are explicitly optional. They can suggest hypotheses for related work, but must not impose those topics on an unrelated feature. The local API example and the independent six-candidate Python/SQLite comparison demonstrate a non-identity, non-Kubernetes use of the same workflow. This is evidence of reuse, not qualification for every product or domain.
+
 ## Validation scope
+
+The nested SPIRE pilot exposed a comparison gap: the selected sidecar/join-token mechanism passed, but remote PSAT and separate Deployment/DaemonSet placements were not exercised. The original checker only enforced requirements for the selected approach. New schema-version-2 runs default to comparison and account for independent options, candidate dispositions, common criteria and comparative evidence. A comparison cannot complete while a candidate is blocked/deferred/unassessed. Source-backed exclusions and early experimental rejection avoid an unnecessary Cartesian-product test suite, but the agent must justify interaction coverage. The helper cannot discover missing options or validate that rationale. Legacy records remain readable and are explicitly identified as legacy.
 
 Offline tests cover deterministic behavior. Behavioral scenarios test whether an agent can follow the instructions and make appropriate decisions, including a real local feature experiment. Live cluster qualification must be a separate requested PoC with current environment access. These checks cannot promise universal success across arbitrary products or identical behavior across all host models.

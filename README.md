@@ -6,6 +6,8 @@ Give it a feature/problem statement and the relevant repositories. It learns the
 
 The repository list need not be exhaustive. The skills follow relevant dependency/image pins, source links, tests, and design documents to find missing context, recording why each source matters. They distinguish the product's shipped versions from newer upstream behavior and ask only when the missing context cannot be resolved from evidence.
 
+Runs compare credible approaches by default. The agent maps independent choices such as placement, bootstrap and persistence; establishes common criteria; and tests viable combinations or rules them out with evidence. A working first prototype does not settle the comparison. Unresolved alternatives keep the recommendation provisional; a narrow mechanism-only proof requires that narrower user objective. See the [comparison workflow](.agents/skills/poc/references/comparison.md).
+
 The agent runs in your existing agent host with its tools and permissions. This repository is not a standalone daemon or a universal deployment program. The agent writes and runs feature-specific prototypes; the included Python helper keeps run records consistent and performs optional read-only Kubernetes checks. A particular feature may remain blocked or infeasible, and the report must say so.
 
 ## Skills
@@ -16,7 +18,7 @@ The agent runs in your existing agent host with its tools and permissions. This 
 | `repository-resolution` | Resolve one or more explicit repos/local checkouts, exact revisions, or known OpenShift image/component mappings. |
 | `poc` | Research, compare, implement, deploy, test, diagnose, report, resume, and clean up a bounded feature PoC. |
 
-`.agents/skills/` is the canonical source. The `poc` skill has progressively loaded references, report/runbook templates, and `scripts/poc.py`. OpenShift-specific mappings and examples are optional; explicit repositories and local/non-Kubernetes experiments work without them.
+`.agents/skills/` is the canonical source. The `poc` skill has progressively loaded references, report/runbook templates, and `scripts/poc.py`. OpenShift-specific mappings and examples are optional; explicit repositories and local/non-Kubernetes experiments work without them. Concrete feature choices belong in examples and run artifacts; the core workflow and record schema accept project-specific dimensions and criteria without a fixed SPIRE, identity or deployment model.
 
 ## Use it
 
